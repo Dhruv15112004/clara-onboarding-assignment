@@ -1,0 +1,531 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6cc51e16-86f7-45f2-bc30-2cdb45ab8804",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/root/.n8n-files/demo_001.txt",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "cfb76400-ccbd-453e-915b-39a1a2a8067f",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "destinationKey": "transcript",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "b2a19097-f42b-488d-a5e4-4ebd850d49d2",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $json.transcript.toLowerCase();\n\nfunction find(pattern) {\n  const match = text.match(pattern);\n  return match ? match[1].trim() : \"\";\n}\n\nconst company = find(/company name[:\\-]\\s*(.*)/);\nconst address = find(/address[:\\-]\\s*(.*)/);\n\nlet services = [];\nif(text.includes(\"fire alarm\")) services.push(\"fire alarm\");\nif(text.includes(\"sprinkler\")) services.push(\"sprinkler\");\nif(text.includes(\"extinguisher\")) services.push(\"extinguisher\");\n\nlet emergency = [];\nif(text.includes(\"fire alarm going off\")) emergency.push(\"fire alarm going off\");\nif(text.includes(\"sprinkler leak\")) emergency.push(\"sprinkler leak\");\n\nreturn [{\n  json:{\n    account_id:\"account_001\",\n    company_name:company,\n    office_address:address,\n\n    business_hours:{\n      days:\"Mon-Fri\",\n      start:\"08:00\",\n      end:\"17:00\",\n      timezone:\"CST\"\n    },\n\n    services_supported:services,\n    emergency_definition:emergency,\n\n    notes:\"Generated from demo call transcript\"\n  }\n}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "43ba96a1-ceb0-40dc-a740-1ae6af4af2ff",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "const memo = $json;\n\nconst agent = {\n  agent_name: memo.company_name + \" Voice Agent\",\n  version: \"v1\",\n\n  voice_style: \"professional\",\n\n  key_variables: {\n    business_hours: memo.business_hours,\n    office_address: memo.office_address\n  },\n\n  system_prompt: `\nYou are the voice assistant for ${memo.company_name}.\n\nOffice Hours Flow:\n- greet caller\n- ask reason for call\n- collect name and phone\n- route or transfer call\n- confirm next steps\n- ask if anything else\n- close politely\n\nAfter Hours Flow:\n- greet caller\n- confirm emergency\n- collect name phone and address\n- transfer to technician\n- if transfer fails reassure caller\n`,\n\n  call_transfer_protocol: \"Transfer to on-call technician\",\n\n  fallback_protocol: \"If transfer fails reassure caller and promise callback\"\n};\n\nreturn [{\n  json:{\n    memo,\n    agent_spec:agent\n  }\n}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "348922a2-6546-446b-872d-f25c4a7dd187",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const memoJson = JSON.stringify($json.memo, null, 2);\n\nreturn [{\n  binary: {\n    memo: {\n      data: Buffer.from(memoJson).toString('base64'),\n      mimeType: \"application/json\",\n      fileName: \"memo.json\"\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "62f91098-cc70-4012-86d1-293c1eab4792",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/root/.n8n-files/memo.json",
+        "dataPropertyName": "memo",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        16,
+        272
+      ],
+      "id": "80c61982-06dc-4274-a86e-63556dcebd13",
+      "name": "Read/Write Files from Disk1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const memo = $json;\n\nconst businessHours = memo.business_hours || {\n  days: \"Mon-Fri\",\n  start: \"08:00\",\n  end: \"17:00\",\n  timezone: \"CST\"\n};\n\nconst agent = {\n  agent_name: memo.company_name + \" Voice Agent\",\n  version: \"v1\",\n  voice_style: \"professional\",\n\n  key_variables: {\n    business_hours: businessHours,\n    office_address: memo.office_address || \"\",\n    timezone: businessHours.timezone\n  },\n\n  system_prompt: `\nYou are the front desk assistant for ${memo.company_name}.\n\nOFFICE HOURS FLOW:\n- greet caller\n- ask purpose of call\n- collect caller name and phone number\n- route or transfer call\n- confirm next steps\n- ask if anything else\n- close politely\n\nAFTER HOURS FLOW:\n- greet caller\n- confirm emergency\n- collect name, phone, and address\n- transfer to technician\n- if transfer fails reassure caller and promise callback\n`,\n\n  call_transfer_protocol: \"Transfer to on-call technician\",\n  fallback_protocol: \"If transfer fails reassure caller and promise callback\"\n};\n\nreturn [\n{\n  json: {\n    agent_spec: agent\n  }\n}\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        272
+      ],
+      "id": "0b3783b3-89c8-4dcc-9d00-d816be2d5185",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const agentJson = JSON.stringify($json.agent_spec, null, 2);\n\nreturn [\n{\n  binary: {\n    agent: {\n      data: Buffer.from(agentJson).toString('base64'),\n      mimeType: \"application/json\",\n      fileName: \"agent_spec.json\"\n    }\n  }\n}\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        272
+      ],
+      "id": "a4ea9c02-36e2-46c3-a51c-bb9392dc2a44",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/root/.n8n-files/agent_spec.json",
+        "dataPropertyName": "agent",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        640,
+        272
+      ],
+      "id": "9011488e-ca2a-4981-b803-591b4f785e1b",
+      "name": "Read/Write Files from Disk2"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/root/.n8n-files/onboarding_001.txt",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        848,
+        272
+      ],
+      "id": "37894172-ff87-4549-a630-ff56583429d6",
+      "name": "Read/Write Files from Disk3"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "destinationKey": "transcript",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        1056,
+        272
+      ],
+      "id": "b2a4e8c0-e8f1-4a2f-848f-33994ec93ef6",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $json.transcript.toLowerCase()\n\nlet updates = {}\n\nif(text.includes(\"monday to saturday\"))\n{\nupdates.business_hours = {\ndays:\"Mon-Sat\",\nstart:\"08:00\",\nend:\"17:00\",\ntimezone:\"CST\"\n}\n}\n\nif(text.includes(\"inspection\"))\n{\nupdates.services_supported = [\n\"fire alarm\",\n\"sprinkler\",\n\"extinguisher\",\n\"inspection\"\n]\n}\n\nreturn [{\njson:{updates}\n}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        560
+      ],
+      "id": "5ee18212-0bd1-410a-bd4b-9b5f18fed937",
+      "name": "Code in JavaScript5"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/root/.n8n-files/accounts/account_001/v1/memo.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        560
+      ],
+      "id": "bf1327e2-3163-46d3-ade8-6d10fa828e24",
+      "name": "Read/Write Files from Disk4"
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "destinationKey": "memo",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        560
+      ],
+      "id": "e9cc0797-6aed-471e-b579-2c60db66afe9",
+      "name": "Extract from File2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const originalMemo = $json.memo;\nconst updates = $items(\"Code in JavaScript\")[0].json.updates || {};\n\nconst newMemo = {\n  ...originalMemo,\n  ...updates\n};\n\nreturn [\n{\n  json: newMemo\n}\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        560
+      ],
+      "id": "e4be226c-0004-41bf-849c-119cf6b03408",
+      "name": "Code in JavaScript6"
+    },
+    {
+      "parameters": {
+        "jsCode": "const memoJson = JSON.stringify($json, null, 2);\n\nreturn [\n{\n  binary: {\n    data: {\n      data: Buffer.from(memoJson).toString(\"base64\"),\n      mimeType: \"application/json\",\n      fileName: \"memo.json\"\n    }\n  }\n}\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        560
+      ],
+      "id": "bafdb6da-36fe-4e12-8153-3f2c601be915",
+      "name": "Code in JavaScript7"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/root/.n8n-files/accounts/account_001/v2/memo.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1072,
+        560
+      ],
+      "id": "eab819d0-e477-46ac-93ff-1a44d6e3847f",
+      "name": "Read/Write Files from Disk5"
+    },
+    {
+      "parameters": {
+        "jsCode": "const memo = $json;\n\nconst agent = {\n  agent_name: memo.company_name + \" Voice Agent\",\n  version: \"v2\",\n  voice_style: \"professional\",\n\n  key_variables: {\n    business_hours: memo.business_hours,\n    office_address: memo.office_address\n  },\n\n  system_prompt: `You are the assistant for ${memo.company_name}. Follow office and emergency routing rules.`,\n\n  call_transfer_protocol: \"Transfer to on-call technician\",\n  fallback_protocol: \"If transfer fails reassure caller\"\n};\n\nreturn [{\njson:{agent_spec:agent}\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        832
+      ],
+      "id": "d1d07c42-2208-4924-95aa-cdfeee9fa066",
+      "name": "Code in JavaScript8"
+    },
+    {
+      "parameters": {
+        "jsCode": "const agentJson = JSON.stringify($json.agent_spec, null, 2);\n\nreturn [\n{\n  binary: {\n    agent: {\n      data: Buffer.from(agentJson).toString('base64'),\n      mimeType: \"application/json\",\n      fileName: \"agent_spec.json\"\n    }\n  }\n}\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        832
+      ],
+      "id": "7f51b096-674d-4d44-afa9-081738d77e29",
+      "name": "Code in JavaScript9"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/root/.n8n-files/accounts/account_001/v2/agent_spec.json",
+        "dataPropertyName": "agent",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        832
+      ],
+      "id": "970429d0-03a9-44c5-a9c5-23c7cb1226e4",
+      "name": "Read/Write Files from Disk6"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk2": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk3": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript5": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk4": {
+      "main": [
+        [
+          {
+            "node": "Extract from File2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript6": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript7": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk5": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript8": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript9": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "3e17aef6-b02e-4b30-9154-e040fb322e03",
+  "meta": {
+    "instanceId": "0bbd690e041e1b9b456d9469150cd2926d02ffaf562866e076a4d6b22dada06e"
+  },
+  "id": "YgV8OwSoCn2pfDYB",
+  "tags": []
+}

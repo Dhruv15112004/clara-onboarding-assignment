@@ -1,0 +1,8 @@
+Company name: ABC Fire Protection
+Address: 245 Main Street Houston Texas
+We operate Monday to Friday 8am to 5pm CST.
+
+Emergency examples include fire alarm going off or sprinkler leak.
+
+We support fire alarm inspection, sprinkler maintenance,
+and fire extinguisher servicing.
